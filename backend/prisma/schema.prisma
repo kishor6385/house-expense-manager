@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model IncomeSetup {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @unique
+  salary    Float    @default(0)
+  loan      Float    @default(0)
+  other     Float    @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Expense {
+  id                    Int      @id @default(autoincrement())
+  userId                Int?
+  amount                Float
+  category              String
+  reason                String
+  description           String?
+  expenseType           String   @default("USEFUL")
+  
+  // Classification & Analysis
+  classification        String   @default("PENDING") // USEFUL, NEUTRAL, USELESS, PENDING
+  wasteScore            Int      @default(0) // 0-100 scale
+  emotionDetected       String? // stress, boredom, peer_pressure, celebration, urgency, planned
+  lifeAlignmentScore    Int      @default(50) // 0-100: alignment with goals
+  isMoneyleak           Boolean  @default(false) // Detected pattern of wasteful spending
+  
+  // Frequency & Pattern Detection
+  isRecurring           Boolean  @default(false)
+  frequency             String? // DAILY, WEEKLY, MONTHLY, YEARLY, IRREGULAR
+  dayOfWeek             String? // For identifying spending patterns
+  
+  // Tags for smarter categorization
+  tags                  String? // JSON array of tags for better classification
+  
+  // Future Impact
+  monthlyWasteTrend     Float?
+  yearlySavingsPotential Float?
+  financialRiskLevel    String? // LOW, MEDIUM, HIGH
+  betterAlternative     String?
+  
+  // Visibility & Access Control
+  visibility            String   @default("PRIVATE") // PRIVATE, SHARED, FAMILY, PUBLIC
+  
+  // Timestamps
+  spentAt               DateTime @default(now())
+  proofFile             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenseShares ExpenseShare[]
+  analysis ExpenseAnalysis?
+
+  @@index([userId, spentAt])
+  @@index([spentAt])
+  @@index([category])
+  @@index([classification])
+  @@index([isMoneyleak])
+}
+
+// Detailed Analysis & Insights
+model ExpenseAnalysis {
+  id                     Int      @id @default(autoincrement())
+  expenseId              Int      @unique
+  expense                Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  
+  // Smart Waste Score Breakdown
+  impulsivityScore       Int? // 0-100
+  repetitionCount        Int @default(0) // How many times similar spending happened
+  emotionalSpendingScore Int? // 0-100
+  
+  // Pattern Detection
+  isDuplicateService     Boolean @default(false)
+  isDuplicatePurchase    Boolean @default(false)
+  isLateNightOrder       Boolean @default(false)
+  isMicroSpending        Boolean @default(false)
+  
+  // Historical Comparison
+  comparedToAverage      Float? // Percentage above/below average
+  similarExpensesCount   Int @default(0)
+  
+  // Recommendations
+  suggestedBudget        Float?
+  costSavingTips         String? // JSON array of tips
+  
+  // Money Leak Detection
+  moneyLeakCategory      String? // subscription, impulse, duplicate, micro
+  estimatedMonthlySavings Float?
+  
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+}
+
+// Role-Based Access Control
+model UserRole {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique // ADMIN, ACCOUNTANT, FAMILY_MEMBER, MAIN_USER
+  description String?
+  permissions String   // JSON array of permissions
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userRoles   UserRoleAssignment[]
+}
+
+// User Role Assignment
+model UserRoleAssignment {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  roleId    Int
+  grantedAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      UserRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+}
+
+// Expense Sharing & Access Control
+model ExpenseShare {
+  id          Int      @id @default(autoincrement())
+  expenseId   Int
+  sharedWithUserId Int
+  sharedByUserId Int
+  
+  // Access Level
+  accessLevel String @default("VIEW") // VIEW, EDIT, ANALYZE
+  
+  // What can be seen
+  canSeeAmount        Boolean @default(true)
+  canSeeCategory      Boolean @default(true)
+  canSeeDescription   Boolean @default(true)
+  canSeeEmotionData   Boolean @default(false)
+  canSeeAnalysis      Boolean @default(false)
+  canSeeWasteScore    Boolean @default(false)
+  
+  createdAt   DateTime @default(now())
+  expiredAt   DateTime?
+
+  expense     Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  sharedWith  User     @relation("SharedWith", fields: [sharedWithUserId], references: [id], onDelete: Cascade)
+  sharedBy    User     @relation("SharedBy", fields: [sharedByUserId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, sharedWithUserId])
+  @@index([sharedWithUserId])
+}
+
+model User {
+  id           Int          @id @default(autoincrement())
+  fullName     String
+  email        String       @unique
+  passwordHash String
+  
+  // Additional Profile Information (permanently stored)
+  phoneNumber  String?
+  address      String?
+  dateOfBirth  DateTime?
+  profilePicture String?
+  
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  
+  expenses     Expense[]
+  incomeSetup  IncomeSetup?
+  
+  // Role-Based Access
+  userRoles    UserRoleAssignment[]
+  
+  // Expense Sharing
+  expensesSharedWithMe  ExpenseShare[] @relation("SharedWith")
+  expensesSharedByMe    ExpenseShare[] @relation("SharedBy")
+}
