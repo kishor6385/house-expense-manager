@@ -491,3 +491,4 @@ This will:
 | Accountant | ✅ Tax | ✅ Tax | ❌ No | ❌ No |
 | Admin | ✅ All | ✅ Full | ✅ Yes | ✅ Yes |
 
+ git commit -m "Initial commit"
